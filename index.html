@@ -4,142 +4,141 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Academia — App do Aluno</title>
-    <link rel="stylesheet" href="style.css" />
+    <title>PulseFit — Academia &amp; Treinos</title>
+    <link rel="stylesheet" href="./style.css" />
 </head>
 
 <body>
     <!-- ================= LOGIN ================= -->
-    <section class="login-screen" id="loginScreen" aria-label="Entrar na Academia">
+    <main id="loginScreen" class="login-screen">
         <div class="brand">
             <span class="dot" aria-hidden="true"></span>
-            <h1>Acade<span>mia</span></h1>
+            <h1>Pulse<span>Fit</span></h1>
         </div>
-        <p class="subtitle">Acesse seu plano semanal, modalidades, perfil e bate-papo.</p>
+        <p class="subtitle">Entre com sua conta de aluno para acessar treinos, perfil e chat.</p>
 
-        <form id="loginForm" novalidate>
+        <form id="loginForm">
             <div class="field">
                 <label for="loginUser">E-mail</label>
-                <input id="loginUser" name="user" type="email" autocomplete="username" placeholder="seu@email.com"
-                    required />
+                <input id="loginUser" type="email" autocomplete="username" placeholder="aluno@pulsefit.app" required />
             </div>
             <div class="field">
                 <label for="loginPass">Senha</label>
-                <input id="loginPass" name="pass" type="password" autocomplete="current-password" placeholder="••••"
-                    required />
+                <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" required />
             </div>
-            <button class="btn" type="submit">Entrar</button>
-            <div class="error" id="loginError" role="alert"></div>
+            <button type="submit" class="btn">Entrar</button>
+            <div id="loginError" class="error" role="alert"></div>
         </form>
-    </section>
+    </main>
 
     <!-- ================= DASHBOARD ================= -->
-    <div class="dashboard" id="dashboard">
+    <div id="dashboard" class="dashboard">
+        <!-- NAVBAR -->
         <header class="navbar">
             <div class="nav-brand">
                 <span class="dot" aria-hidden="true"></span>
-                <span>Acade<span>mia</span></span>
+                Pulse<span>Fit</span>
             </div>
 
             <nav class="nav-tabs" aria-label="Navegação principal">
-                <button class="nav-tab active" type="button" data-tab="home">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />
+                <button type="button" class="nav-tab active" data-tab="home">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z" />
                     </svg>
-                    <span>Home</span>
+                    <span>Início</span>
                 </button>
-                <button class="nav-tab" type="button" data-tab="workout">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M6 5v14M18 5v14M3 9h3M18 9h3M3 15h3M18 15h3M6 12h12" />
+                <button type="button" class="nav-tab" data-tab="workout">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M6 5v14M18 5v14M3 9v6M21 9v6M6 12h12" />
                     </svg>
                     <span>Treino</span>
                 </button>
-                <button class="nav-tab" type="button" data-tab="chat">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+                <button type="button" class="nav-tab" data-tab="chat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                     </svg>
-                    <span>Bate-papo</span>
+                    <span>Chat DM</span>
                 </button>
-                <button class="nav-tab" type="button" data-tab="profile">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <button type="button" class="nav-tab" data-tab="profile">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <circle cx="12" cy="8" r="4" />
-                        <path d="M4 21a8 8 0 0 1 16 0" />
+                        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
                     </svg>
                     <span>Perfil</span>
                 </button>
             </nav>
 
             <div class="nav-user">
-                <button class="avatar" id="headerAvatar" type="button" title="Abrir Perfil"
-                    aria-label="Abrir Perfil do aluno"></button>
+                <button type="button" id="headerAvatar" class="avatar" title="Abrir perfil"
+                    aria-label="Abrir perfil"></button>
                 <div class="name">
                     <span id="headerName">Aluno</span>
                     <small id="headerGoal">Meta</small>
                 </div>
-                <button class="logout" id="logoutBtn" type="button">Sair</button>
+                <button type="button" id="logoutBtn" class="logout">Sair</button>
             </div>
         </header>
 
-        <!-- HOME -->
-        <main class="page active" id="page-home">
+        <!-- ================= INÍCIO ================= -->
+        <section id="page-home" class="page active">
             <div class="page-grid">
-                <section class="card" aria-label="Calendário da semana">
-                    <div class="card-title">Calendário da semana atual</div>
-                    <div class="week" id="weekCalendar"></div>
-                </section>
+                <div class="card">
+                    <div class="card-title">Frequência da semana</div>
+                    <div id="weekCalendar" class="week"></div>
+                </div>
 
-                <section class="workout-card flush" aria-label="Treino de hoje">
+                <div class="workout-card flush">
                     <div class="workout-head">
                         <div>
                             <div class="card-title" style="margin-bottom:4px;">Treino de hoje</div>
-                            <h3 id="homeTodayTitle">—</h3>
+                            <h3 id="homeTodayTitle">Carregando...</h3>
                         </div>
                         <div class="head-actions">
-                            <span class="tag" id="homeTodayTag">Planejado</span>
-                            <button class="ghost-btn" id="homeGoWorkoutBtn" type="button">Ir para Treino</button>
+                            <span id="homeTodayTag" class="tag">Planejado</span>
+                            <button type="button" class="ghost-btn" id="homeGoWorkoutBtn">Ir para treino</button>
                         </div>
                     </div>
                     <div id="homeTodayBody"></div>
-                </section>
+                </div>
             </div>
 
-            <section class="card" aria-label="Treinos do dia concluídos">
-                <div class="card-title">Treino do dia (concluídos hoje)</div>
-                <div class="home-completed-list" id="homeCompletedList"></div>
-            </section>
-        </main>
-
-        <!-- TREINO -->
-        <section class="page" id="page-workout" aria-label="Aba de Treino">
             <div class="card">
-                <div class="card-title">Plano semanal de musculação</div>
-                <div class="day-picker" id="dayPicker" role="tablist" aria-label="Dias do plano"></div>
+                <div class="card-title">Concluídos hoje</div>
+                <div id="homeCompletedList" class="home-completed-list"></div>
+            </div>
+        </section>
+
+        <!-- ================= TREINO ================= -->
+        <section id="page-workout" class="page">
+            <div class="card">
+                <div class="card-title">Dias da semana</div>
+                <div id="dayPicker" class="day-picker"></div>
                 <div id="workoutPlanContainer"></div>
             </div>
 
-            <section class="card extra-section" aria-label="Treinos adicionais e modalidades">
+            <div class="card">
                 <div class="extra-header">
                     <div>
-                        <div class="card-title" style="margin-bottom:4px;">Treinos adicionais / Modalidades</div>
-                        <h3 class="section-heading">Jiu-Jitsu, Muay Thai e outras práticas</h3>
+                        <div class="card-title" style="margin-bottom:2px;">Modalidades adicionais</div>
+                        <h3 class="section-heading">Artes marciais, corridas e práticas extras</h3>
                     </div>
-                    <button class="ghost-btn" id="toggleExtraFormBtn" type="button">+ Nova modalidade</button>
+                    <button type="button" class="ghost-btn" id="toggleExtraFormBtn">+ Adicionar modalidade</button>
                 </div>
 
-                <form class="extra-form" id="extraForm" hidden>
+                <form id="extraForm" class="detail-grid extra-form" hidden>
                     <input type="hidden" id="extraEditId" />
                     <div class="detail-field">
                         <label for="extraName">Modalidade</label>
-                        <input id="extraName" type="text" placeholder="Ex.: Jiu-Jitsu, Muay Thai, Corrida" required />
+                        <input id="extraName" placeholder="Ex.: Muay Thai, Jiu-Jitsu" required />
                     </div>
                     <div class="detail-field">
                         <label for="extraDay">Dia da semana</label>
                         <select id="extraDay">
-                            <option value="1">Segunda-feira</option>
-                            <option value="2">Terça-feira</option>
-                            <option value="3">Quarta-feira</option>
-                            <option value="4">Quinta-feira</option>
-                            <option value="5">Sexta-feira</option>
+                            <option value="1">Segunda</option>
+                            <option value="2">Terça</option>
+                            <option value="3">Quarta</option>
+                            <option value="4">Quinta</option>
+                            <option value="5">Sexta</option>
                             <option value="6">Sábado</option>
                             <option value="0">Domingo</option>
                         </select>
@@ -149,242 +148,269 @@
                         <input id="extraTime" type="time" value="19:00" required />
                     </div>
                     <div class="detail-field">
-                        <label for="extraNotes">Observação (opcional)</label>
-                        <input id="extraNotes" type="text" placeholder="Ex.: Kimono, tatame, foco em cardio" />
+                        <label for="extraNotes">Observações</label>
+                        <input id="extraNotes" placeholder="Ex.: Sparring leve, kimono" />
                     </div>
                     <div class="extra-form-actions">
-                        <button class="btn" type="submit" id="extraSubmitBtn">Salvar modalidade</button>
-                        <button class="ghost-btn" type="button" id="extraCancelBtn">Cancelar</button>
+                        <button type="button" class="ghost-btn" id="extraCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn" id="extraSubmitBtn">Salvar modalidade</button>
                     </div>
                 </form>
 
-                <div class="extra-grid" id="extraWorkoutsGrid"></div>
-            </section>
+                <div id="extraWorkoutsGrid" class="extra-grid"></div>
+            </div>
 
-            <section class="weekly-total-card" aria-label="Total semanal">
+            <div class="weekly-total-card">
                 <div>
-                    <div class="card-title" style="margin-bottom:4px;">Total treinados na semana</div>
-                    <p class="muted-text" id="weeklyBreakdown">Soma de musculação e modalidades concluídas</p>
+                    <div class="card-title" style="margin-bottom:4px;">Tempo total concluído</div>
+                    <div id="weeklyBreakdown" class="muted-text">0 sessão(ões) concluída(s)</div>
                 </div>
-                <div class="weekly-total-value" id="weeklyTotalValue">0h 00min</div>
-            </section>
+                <div id="weeklyTotalValue" class="weekly-total-value">0h 00min</div>
+            </div>
         </section>
 
-        <!-- BATE-PAPO DM -->
-        <section class="page" id="page-chat" aria-label="Bate-papo direto">
+        <!-- ================= CHAT DM ================= -->
+        <section id="page-chat" class="page">
             <div class="chat-shell">
-                <aside class="chat-contacts" aria-label="Conversas diretas">
+                <aside class="chat-contacts">
                     <div class="chat-contacts-header">
-                        <h4>Conversas</h4>
-                        <small class="muted-text">Selecione um aluno</small>
+                        <strong>Alunos</strong>
+                        <small class="muted-text">Conversas diretas</small>
                     </div>
-                    <div class="chat-contacts-list" id="chatContactsList"></div>
+                    <div id="chatContactsList" class="chat-contacts-list"></div>
                 </aside>
 
                 <div class="chat-wrapper">
                     <div class="chat-header">
                         <span class="dot" aria-hidden="true"></span>
-                        <div>
-                            <h4 id="chatPeerName">Selecione uma conversa</h4>
+                        <div style="flex:1;min-width:0;">
+                            <strong id="chatPeerName">Selecione uma conversa</strong>
                             <small id="chatStatus">Aguardando seleção...</small>
                         </div>
+                        <button type="button" class="ghost-btn" id="viewPeerProfileBtn" disabled>Ver perfil</button>
                     </div>
 
-                    <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+                    <div id="chatMessages" class="chat-messages"></div>
 
-                    <form class="chat-input" id="chatForm">
+                    <form id="chatForm" class="chat-input">
+                        <button type="button" class="ghost-btn" id="chatImageBtn" title="Enviar foto">📷</button>
                         <input type="file" id="chatImageInput" accept="image/*" hidden />
-                        <button class="ghost-btn" type="button" id="chatImageBtn"
-                            title="Enviar imagem (até 2 MB)">Foto</button>
-                        <input id="chatTextInput" type="text" placeholder="Escreva uma mensagem direta..."
-                            autocomplete="off" disabled />
-                        <button type="submit" id="chatSendBtn" disabled>Enviar</button>
+                        <input id="chatTextInput" type="text" placeholder="Escreva uma mensagem..." disabled />
+                        <button id="chatSendBtn" type="submit" disabled>Enviar</button>
                     </form>
                 </div>
             </div>
         </section>
 
-        <!-- PERFIL -->
-        <section class="page" id="page-profile" aria-label="Perfil do aluno">
-            <div class="card">
-                <div class="profile-top">
-                    <div class="profile-avatar-box">
-                        <div class="profile-avatar-preview" id="profileAvatarPreview"></div>
-                        <label class="profile-avatar-btn" for="profilePhotoInput"
-                            title="Alterar foto de perfil">+</label>
-                        <input type="file" id="profilePhotoInput" accept="image/*" hidden />
-                    </div>
-
-                    <div class="profile-summary">
-                        <div class="profile-title-row">
-                            <h2 id="profileDisplayName">Aluno</h2>
-                            <span class="tag" id="profileGoalBadge">Meta</span>
-                        </div>
-                        <p class="muted-text" id="profileSubtitle">Foco e modalidades</p>
-                        <div class="profile-tags" id="profileModalitiesTags"></div>
+        <!-- ================= PERFIL (FEED EDITÁVEL) ================= -->
+        <section id="page-profile" class="page">
+            <div class="card profile-hero-card">
+                <div id="profileCover" class="profile-cover">
+                    <div class="profile-cover-actions">
+                        <button type="button" class="ghost-btn" id="changeBannerBtn">Trocar banner</button>
+                        <input type="file" id="profileBannerInput" accept="image/*" hidden />
+                        <button type="button" class="ghost-btn" id="toggleEditProfileBtn">Editar perfil</button>
                     </div>
                 </div>
 
-                <div class="profile-stats">
-                    <div class="stat-box">
-                        <span class="stat-label">Treinos no mês</span>
-                        <strong class="stat-value" id="statMonthCount">0</strong>
+                <div class="profile-hero-body">
+                    <div class="profile-top">
+                        <div class="profile-avatar-box">
+                            <div id="profileAvatarPreview" class="profile-avatar-preview"></div>
+                            <button type="button" class="profile-avatar-btn" id="changeAvatarBtn"
+                                title="Trocar foto de perfil" aria-label="Trocar foto de perfil">+</button>
+                            <input type="file" id="profilePhotoInput" accept="image/*" hidden />
+                        </div>
+
+                        <div class="profile-summary">
+                            <div class="profile-title-row">
+                                <h2 id="profileDisplayName">Aluno</h2>
+                                <span id="profileGoalBadge" class="tag">Meta</span>
+                                <button type="button" class="ghost-btn" id="viewMyPublicProfileBtn">Ver perfil
+                                    público</button>
+                            </div>
+                            <p id="profileSubtitle" class="muted-text"></p>
+                            <p id="profileBioDisplay" class="profile-bio-text"></p>
+                            <div id="profileModalitiesTags" class="profile-tags"></div>
+                        </div>
                     </div>
-                    <div class="stat-box">
-                        <span class="stat-label">Sequência de semanas</span>
-                        <strong class="stat-value" id="statStreakWeeks">0 sem</strong>
+
+                    <div id="profileLiveBanner" class="live-training-banner" hidden>
+                        <div>
+                            <span class="live-dot" aria-hidden="true"></span>
+                            <strong id="profileLiveTitle">Treinando agora</strong>
+                            <span id="profileLiveDetail" class="muted-text"></span>
+                        </div>
+                        <div class="head-actions">
+                            <span id="profileLiveElapsed" class="timer-readout">0min 00s</span>
+                            <button type="button" class="ghost-btn" id="jumpLiveWorkoutBtn">Ir para o treino</button>
+                        </div>
                     </div>
-                    <div class="stat-box">
-                        <span class="stat-label">Último treino</span>
-                        <strong class="stat-value stat-small" id="statLastWorkout">—</strong>
-                        <button class="ghost-btn stat-link" type="button" id="jumpLastWorkoutBtn">Abrir treino</button>
+
+                    <div class="quick-actions-bar">
+                        <button type="button" class="btn" style="width:auto;margin-top:0;"
+                            id="quickPostProgressBtn">Postar progresso</button>
+                        <button type="button" class="ghost-btn" id="quickOpenPrBtn">Registrar PR</button>
+                        <button type="button" class="ghost-btn" id="quickOpenMeasureBtn">Pesagem</button>
+                        <button type="button" class="ghost-btn" id="quickToggleQrBtn">QR Check-in</button>
+                    </div>
+
+                    <div class="profile-stats">
+                        <div class="stat-box">
+                            <span class="stat-label">Treinos no mês</span>
+                            <strong id="statMonthCount" class="stat-value">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Sequência de semanas</span>
+                            <strong id="statStreakWeeks" class="stat-value">0 sem</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Último treino</span>
+                            <strong id="statLastWorkout" class="stat-value stat-small">Nenhum ainda</strong>
+                            <button type="button" class="ghost-btn stat-link" id="jumpLastWorkoutBtn">Abrir
+                                treino</button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="page-grid profile-grid">
-                <!-- Dados pessoais, meta e preferências -->
-                <form class="card profile-form" id="profileForm">
-                    <div class="card-title">Identidade, meta e preferências</div>
+            <!-- Gaveta de edição escondida até o usuário clicar em "Editar perfil" -->
+            <div id="profileEditorCard" class="card profile-editor-drawer" hidden>
+                <div class="extra-header">
+                    <div class="card-title" style="margin-bottom:0;">Editar perfil</div>
+                    <button type="button" class="ghost-btn" id="closeEditProfileBtn">Fechar</button>
+                </div>
 
-                    <div class="detail-grid">
-                        <div class="detail-field">
-                            <label for="profName">Nome completo</label>
-                            <input id="profName" type="text" required />
-                        </div>
-                        <div class="detail-field">
-                            <label for="profBirth">Nascimento</label>
-                            <input id="profBirth" type="date" />
-                        </div>
-                        <div class="detail-field">
-                            <label for="profHeight">Altura (cm)</label>
-                            <input id="profHeight" type="number" min="100" max="250" step="1" />
-                        </div>
-                        <div class="detail-field">
-                            <label for="profWeight">Peso atual (kg)</label>
-                            <input id="profWeight" type="number" min="30" max="300" step="0.1" />
-                        </div>
+                <form id="profileForm" class="detail-grid">
+                    <div class="detail-field" style="grid-column:1 / -1;">
+                        <label for="profBio">Bio / Apresentação</label>
+                        <textarea id="profBio" maxlength="240"
+                            placeholder="Ex.: Foco em hipertrofia, BJJ e Muay Thai."></textarea>
                     </div>
-
-                    <div class="detail-grid" style="margin-top:var(--sp-3);">
-                        <div class="detail-field">
-                            <label for="profGoal">Meta principal</label>
-                            <select id="profGoal">
-                                <option value="Hipertrofia">Hipertrofia</option>
-                                <option value="Emagrecimento">Emagrecimento</option>
-                                <option value="Condicionamento">Condicionamento</option>
-                                <option value="Força">Força</option>
-                                <option value="Mobilidade">Mobilidade</option>
-                            </select>
-                        </div>
-                        <div class="detail-field">
-                            <label for="profLevel">Nível</label>
-                            <select id="profLevel">
-                                <option value="Iniciante">Iniciante</option>
-                                <option value="Intermediário">Intermediário</option>
-                                <option value="Avançado">Avançado</option>
-                            </select>
-                        </div>
-                        <div class="detail-field">
-                            <label for="profFreq">Frequência semanal</label>
-                            <input id="profFreq" type="number" min="1" max="7" />
-                        </div>
-                        <div class="detail-field">
-                            <label for="profSplit">Divisão atual</label>
-                            <input id="profSplit" type="text" placeholder="Ex.: Push / Pull / Legs" />
-                        </div>
+                    <div class="detail-field">
+                        <label for="profName">Nome completo</label>
+                        <input id="profName" required />
                     </div>
-
-                    <div class="detail-field" style="margin-top:var(--sp-3);">
-                        <label>Modalidades em foco</label>
-                        <div class="chip-selector" id="modalityChips"></div>
+                    <div class="detail-field">
+                        <label for="profBirth">Nascimento</label>
+                        <input id="profBirth" type="date" />
                     </div>
-
-                    <div class="detail-field" style="margin-top:var(--sp-3);">
+                    <div class="detail-field">
+                        <label for="profHeight">Altura (cm)</label>
+                        <input id="profHeight" type="number" />
+                    </div>
+                    <div class="detail-field">
+                        <label for="profWeight">Peso atual (kg)</label>
+                        <input id="profWeight" type="number" step="0.1" />
+                    </div>
+                    <div class="detail-field">
+                        <label for="profGoal">Meta principal</label>
+                        <select id="profGoal">
+                            <option>Hipertrofia</option>
+                            <option>Emagrecimento</option>
+                            <option>Condicionamento</option>
+                            <option>Força</option>
+                        </select>
+                    </div>
+                    <div class="detail-field">
+                        <label for="profLevel">Nível</label>
+                        <select id="profLevel">
+                            <option>Iniciante</option>
+                            <option>Intermediário</option>
+                            <option>Avançado</option>
+                        </select>
+                    </div>
+                    <div class="detail-field">
+                        <label for="profFreq">Frequência semanal</label>
+                        <input id="profFreq" type="number" min="1" max="7" />
+                    </div>
+                    <div class="detail-field">
+                        <label for="profSplit">Divisão atual</label>
+                        <input id="profSplit" placeholder="Push / Pull / Legs" />
+                    </div>
+                    <div class="detail-field" style="grid-column:1 / -1;">
+                        <label>Modalidades e esportes favoritos</label>
+                        <div id="modalityChips" class="chip-selector"></div>
+                    </div>
+                    <div class="detail-field" style="grid-column:1 / -1;">
                         <label for="profEquipment">Equipamentos preferidos</label>
-                        <input id="profEquipment" type="text" placeholder="Ex.: Pesos livres, barra, halteres" />
+                        <input id="profEquipment" placeholder="Ex.: Pesos livres, barra, halteres" />
                     </div>
-
-                    <details class="profile-collapse" style="margin-top:var(--sp-3);">
+                    <details class="profile-collapse" style="grid-column:1 / -1;">
                         <summary>Saúde e segurança (emergência, condições e lesões)</summary>
-                        <div class="profile-collapse-body">
-                            <div class="detail-grid">
-                                <div class="detail-field">
-                                    <label for="profEmergency">Contato de emergência</label>
-                                    <input id="profEmergency" type="text" placeholder="Nome e telefone" />
-                                </div>
-                                <div class="detail-field">
-                                    <label for="profConditions">Condições médicas</label>
-                                    <input id="profConditions" type="text" placeholder="Ex.: Asma, hipertensão" />
-                                </div>
+                        <div class="profile-collapse-body detail-grid">
+                            <div class="detail-field">
+                                <label for="profEmergency">Contato de emergência</label>
+                                <input id="profEmergency" />
                             </div>
-                            <div class="detail-field" style="margin-top:var(--sp-2);">
+                            <div class="detail-field">
+                                <label for="profConditions">Condições médicas</label>
+                                <input id="profConditions" />
+                            </div>
+                            <div class="detail-field">
                                 <label for="profInjuries">Lesões / restrições</label>
-                                <textarea id="profInjuries"
-                                    placeholder="Ex.: Evitar impacto alto no joelho direito"></textarea>
+                                <input id="profInjuries" />
                             </div>
                         </div>
                     </details>
-
-                    <div class="detail-actions">
-                        <button class="btn" type="submit">Salvar alterações</button>
+                    <div class="detail-actions" style="grid-column:1 / -1;">
+                        <button type="submit" class="btn">Salvar alterações</button>
                     </div>
                 </form>
+            </div>
 
-                <!-- Evolução, PRs, Plano e Configurações -->
+            <div class="page-grid">
+                <div class="card">
+                    <div class="card-title">Feed de progresso</div>
+                    <div class="profile-feed-composer">
+                        <input id="progressCaption" placeholder="Legenda (ex.: PR no supino ou pós-treino)" />
+                        <select id="progressPrivacy">
+                            <option value="privado">Privado</option>
+                            <option value="academia">Visível na academia</option>
+                        </select>
+                        <button type="button" class="ghost-btn" id="feedUploadPhotoBtn">Enviar foto</button>
+                        <input type="file" id="progressPhotoInput" accept="image/*" hidden />
+                    </div>
+                    <div id="progressPhotosGrid" class="peer-gallery"></div>
+                </div>
+
                 <div class="profile-side-stack">
-                    <section class="card">
+                    <div class="card" id="measuresCard">
                         <div class="card-title">Histórico de peso e medidas</div>
-                        <form class="inline-add-form" id="measureForm">
-                            <input type="date" id="measureDate" required />
-                            <input type="number" step="0.1" id="measureWeight" placeholder="Peso (kg)" required />
-                            <input type="text" id="measureNotes" placeholder="Medidas (ex.: cintura 82cm)" />
-                            <button class="ghost-btn" type="submit">Registrar</button>
+                        <form id="measureForm" class="inline-add-form" style="margin-bottom:var(--sp-3);">
+                            <input id="measureDate" type="date" required />
+                            <input id="measureWeight" type="number" step="0.1" placeholder="Peso (kg)" required />
+                            <input id="measureNotes" placeholder="Medidas (ex.: cintura 82cm)" />
+                            <button type="submit" class="ghost-btn">Registrar</button>
                         </form>
-                        <div id="measuresList" style="margin-top:var(--sp-3);"></div>
-                    </section>
+                        <div id="measuresList"></div>
+                    </div>
 
-                    <section class="card">
+                    <div class="card" id="prsCard">
                         <div class="card-title">Recordes de carga (PRs)</div>
-                        <form class="inline-add-form" id="prForm">
-                            <input type="text" id="prExercise" placeholder="Exercício (ex.: Supino reto)" required />
-                            <input type="number" step="0.5" id="prLoad" placeholder="Carga (kg)" required />
-                            <button class="ghost-btn" type="submit">Adicionar</button>
+                        <form id="prForm" class="inline-add-form" style="margin-bottom:var(--sp-3);">
+                            <input id="prExercise" placeholder="Exercício (ex.: Supino)" required />
+                            <input id="prLoad" type="number" step="0.5" placeholder="Carga (kg)" required />
+                            <button type="submit" class="ghost-btn">Adicionar</button>
                         </form>
-                        <div id="prsList" style="margin-top:var(--sp-3);"></div>
-                    </section>
+                        <div id="prsList"></div>
+                    </div>
 
-                    <section class="card">
-                        <div class="card-title">Fotos de progresso</div>
-                        <div class="inline-add-form">
-                            <input type="text" id="progressCaption" placeholder="Legenda (ex.: Semana 4)" />
-                            <select id="progressPrivacy">
-                                <option value="privado">Privado</option>
-                                <option value="academia">Visível na academia</option>
-                            </select>
-                            <label class="ghost-btn" for="progressPhotoInput"
-                                style="cursor:pointer;text-align:center;">Enviar foto</label>
-                            <input type="file" id="progressPhotoInput" accept="image/*" hidden />
-                        </div>
-                        <div id="progressPhotosGrid" style="margin-top:var(--sp-3);"></div>
-                    </section>
-
-                    <section class="card">
+                    <div class="card">
                         <div class="card-title">Assinatura, check-in e preferências</div>
-                        <div class="plan-row">
+                        <div class="plan-row" style="margin-bottom:var(--sp-3);">
                             <div>
                                 <strong id="planStatusText">Plano Ativo</strong>
-                                <p class="muted-text" id="planDueText">Vencimento: —</p>
+                                <div id="planDueText" class="muted-text">Vencimento: A definir</div>
                             </div>
-                            <button class="ghost-btn" type="button" id="toggleQrBtn">QR Code check-in</button>
+                            <button type="button" class="ghost-btn" id="toggleQrBtn">QR Code check-in</button>
                         </div>
-                        <div class="qr-box" id="qrBox" hidden>
-                            <div class="qr-mock" id="qrCodeValue" aria-label="Código QR de check-in"></div>
-                            <small class="muted-text">Apresente na catraca da recepção.</small>
+                        <div id="qrBox" class="qr-box" hidden>
+                            <div id="qrCodeValue" class="qr-mock">CHK-00000000</div>
+                            <span class="muted-text">Apresente na recepção para check-in.</span>
                         </div>
-                        <div id="paymentsList" style="margin-top:var(--sp-3);"></div>
-
-                        <div class="detail-grid" style="margin-top:var(--sp-3);">
+                        <div id="paymentsList" style="margin-bottom:var(--sp-3);"></div>
+                        <div class="detail-grid">
                             <div class="detail-field">
                                 <label for="prefUnit">Unidade de carga</label>
                                 <select id="prefUnit">
@@ -396,27 +422,76 @@
                                 <label for="prefPrivacy">Privacidade do perfil</label>
                                 <select id="prefPrivacy">
                                     <option value="privado">Privado</option>
-                                    <option value="turma">Visível para a turma</option>
+                                    <option value="academia">Academia</option>
                                 </select>
                             </div>
                         </div>
-                        <label class="check-row" style="margin-top:var(--sp-2);">
+                        <label class="check-row" style="margin-top:var(--sp-3);">
                             <input type="checkbox" id="prefNotifications" />
                             <span>Receber lembretes de treino e vencimento</span>
                         </label>
-                    </section>
+                    </div>
                 </div>
             </div>
         </section>
     </div>
 
-    <!-- LIGHTBOX -->
-    <div class="lightbox" id="lightbox" aria-hidden="true">
-        <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Fechar imagem">×</button>
-        <img id="lightboxImg" alt="Visualização ampliada" />
+    <!-- ================= MODAL VER PERFIL ================= -->
+    <div id="peerProfileModal" class="peer-modal" aria-hidden="true" role="dialog" aria-modal="true">
+        <div class="peer-modal-card">
+            <button type="button" id="peerModalClose" class="peer-modal-close"
+                aria-label="Fechar modal">&times;</button>
+
+            <div id="peerBanner" class="peer-banner">
+                <div class="peer-banner-fade" aria-hidden="true"></div>
+                <div class="peer-banner-content">
+                    <div id="peerModalAvatar" class="peer-avatar-ring"></div>
+                    <div>
+                        <div class="profile-title-row">
+                            <h2 id="peerModalName">Aluno</h2>
+                            <span id="peerModalGoal" class="tag">Meta</span>
+                        </div>
+                        <p id="peerModalMeta" class="muted-text"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="peer-modal-body">
+                <div class="profile-stats" style="margin-top:0;">
+                    <div class="stat-box">
+                        <span class="stat-label">Treinos no mês</span>
+                        <strong id="peerStatMonth" class="stat-value">0</strong>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Sequência de semanas</span>
+                        <strong id="peerStatStreak" class="stat-value">0 sem</strong>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Último treino</span>
+                        <strong id="peerStatLast" class="stat-value stat-small">Nenhum ainda</strong>
+                    </div>
+                </div>
+
+                <div class="card" style="padding:var(--sp-3);">
+                    <div class="card-title" style="margin-bottom:var(--sp-2);">Modalidades e esportes favoritos</div>
+                    <div id="peerModalities" class="profile-tags"></div>
+                </div>
+
+                <div class="card" style="padding:var(--sp-3);">
+                    <div class="card-title" style="margin-bottom:var(--sp-2);">Feed de progresso</div>
+                    <div id="peerProgressGallery" class="peer-gallery"></div>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <script type="module" src="app.js"></script>
+    <!-- ================= LIGHTBOX ================= -->
+    <div id="lightbox" class="lightbox" aria-hidden="true">
+        <button type="button" id="lightboxClose" class="lightbox-close" aria-label="Fechar imagem">&times;</button>
+        <img id="lightboxImg" src="" alt="Visualização ampliada" />
+    </div>
+
+    <script type="module" src="./app.js"></script>
 </body>
 
 </html>

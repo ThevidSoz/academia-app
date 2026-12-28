@@ -32,7 +32,19 @@ const MODALITIES_OPTIONS = [
     "Muay Thai",
     "Corrida",
     "Mobilidade",
-    "Boxe"
+    "Boxe",
+    "Natação",
+    "Ciclismo",
+    "CrossFit",
+    "Calistenia",
+    "Funcional",
+    "Pilates",
+    "Yoga",
+    "Futebol",
+    "Vôlei",
+    "Basquete",
+    "Tênis",
+    "Skate"
 ];
 
 const DAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -86,13 +98,14 @@ let contacts = [];
 let activePeer = null;
 const seenChatIds = new Set();
 const onlineUserIds = new Set();
-const lastMessageByDm = new Map(); // dmKey -> { text, time }
-const unreadByDm = new Map();      // dmKey -> count
-const avatarUrlCache = new Map();  // avatar_path -> signedUrl
+const lastMessageByDm = new Map();
+const unreadByDm = new Map();
+const avatarUrlCache = new Map();
 
 const state = {
     profile: null,
     avatarUrl: "",
+    bannerUrl: "",
     plans: {},
     defaultPlans: {},
     extraWorkouts: [],
@@ -147,6 +160,38 @@ function formatMoneyCents(cents) {
     return ((cents || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+function calcAge(birthDateStr) {
+    if (!birthDateStr) return null;
+    const [y, m, d] = String(birthDateStr).split("-").map(Number);
+    if (!y || !m || !d) return null;
+    const now = new Date();
+    let age = now.getFullYear() - y;
+    const hadBirthday = (now.getMonth() + 1 > m) || (now.getMonth() + 1 === m && now.getDate() >= d);
+    if (!hadBirthday) age -= 1;
+    return age >= 0 ? age : null;
+}
+
+function formatMonthYearPt(dateStr) {
+    if (!dateStr) return "Data não informada";
+    const dt = new Date(`${String(dateStr).slice(0, 10)}T12:00:00`);
+    if (Number.isNaN(dt.getTime())) return dateStr;
+    return dt.toLocaleDateString("pt-PT", { month: "long", year: "numeric" });
+}
+
+function sanitizeModalityLabel(mod) {
+    const raw = String(mod || "").trim();
+    if (!raw) return "";
+    const normalized = raw.toLowerCase();
+    if (normalized.startsWith("muscula")) return "Musculação";
+    const match = MODALITIES_OPTIONS.find((opt) => opt.toLowerCase() === normalized);
+    return match || raw;
+}
+
+function uniqueModalities(list) {
+    const clean = (list || []).map(sanitizeModalityLabel).filter(Boolean);
+    return Array.from(new Set(clean));
+}
+
 function buildDmKey(uidA, uidB) {
     return [String(uidA), String(uidB)].sort().join("__");
 }
@@ -191,6 +236,46 @@ function getTimerElapsed(key) {
     return elapsed;
 }
 
+function getActiveTrainingInfo() {
+    const runningEntry = Object.entries(state.timers).find(([, t]) => t?.is_running);
+    if (!runningEntry) return null;
+
+    const [key] = runningEntry;
+    const elapsedSec = getTimerElapsed(key);
+
+    if (key.startsWith("plan_")) {
+        const dow = Number(key.replace("plan_", ""));
+        const plan = state.plans[dow];
+        return {
+            key,
+            dow,
+            title: plan?.name ? `Treinando ${plan.name}` : "Treinando Musculação",
+            detail: plan?.focus ? ` • ${plan.focus}` : "",
+            elapsedSec
+        };
+    }
+
+    if (key.startsWith("extra_")) {
+        const id = key.replace("extra_", "");
+        const extra = state.extraWorkouts.find((x) => String(x.id) === String(id));
+        return {
+            key,
+            dow: extra?.day_of_week ?? null,
+            title: extra?.name ? `Agora no ${extra.name}` : "Em modalidade extra",
+            detail: extra?.notes ? ` • ${extra.notes}` : "",
+            elapsedSec
+        };
+    }
+
+    return {
+        key,
+        dow: null,
+        title: "Treinando agora",
+        detail: "",
+        elapsedSec
+    };
+}
+
 function playPauseSvg(running) {
     if (running) {
         return `<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
@@ -210,6 +295,14 @@ function switchTab(tabName) {
     if (tabName === "workout") renderWorkoutTab();
     if (tabName === "profile") renderProfile();
     if (tabName === "chat") initChat();
+}
+
+function getLocalBio(userId) {
+    return localStorage.getItem(`pulsefit_bio_${userId}`) || "";
+}
+
+function getLocalBannerPath(userId) {
+    return localStorage.getItem(`pulsefit_banner_${userId}`) || "";
 }
 
 /* ================= AUTH & SEED ================= */
@@ -282,6 +375,9 @@ async function loadAllData(user) {
     state.profile = profRes.data;
     state.avatarUrl = await getAvatarUrl(state.profile.avatar_path);
 
+    const bannerPath = state.profile.banner_path || getLocalBannerPath(user.id);
+    state.bannerUrl = bannerPath ? await getAvatarUrl(bannerPath) : "";
+
     state.plans = {};
     state.defaultPlans = {};
     for (const p of plansRes.data || []) {
@@ -336,6 +432,10 @@ async function enterApp(user) {
             document.querySelectorAll("[data-timer-key]").forEach((node) => {
                 node.textContent = formatDuration(getTimerElapsed(node.dataset.timerKey));
             });
+            const active = getActiveTrainingInfo();
+            if (active && el("profileLiveElapsed")) {
+                el("profileLiveElapsed").textContent = formatDuration(active.elapsedSec);
+            }
         }
     }, 1000);
 }
@@ -365,6 +465,8 @@ async function logout() {
     unreadByDm.clear();
     avatarUrlCache.clear();
 
+    closePeerProfileModal();
+
     if (el("chatContactsList")) el("chatContactsList").innerHTML = "";
     const headerAvatar = document.querySelector(".chat-header .chat-peer-avatar");
     if (headerAvatar) headerAvatar.remove();
@@ -372,6 +474,7 @@ async function logout() {
     if (el("chatStatus")) el("chatStatus").textContent = "Aguardando seleção...";
     if (el("chatTextInput")) el("chatTextInput").disabled = true;
     if (el("chatSendBtn")) el("chatSendBtn").disabled = true;
+    if (el("viewPeerProfileBtn")) el("viewPeerProfileBtn").disabled = true;
     el("chatMessages").innerHTML = "";
 
     await supabase.auth.signOut();
@@ -379,6 +482,7 @@ async function logout() {
 
     state.profile = null;
     state.avatarUrl = "";
+    state.bannerUrl = "";
     state.plans = {};
     state.defaultPlans = {};
     state.extraWorkouts = [];
@@ -396,6 +500,9 @@ async function logout() {
     el("profileDisplayName").textContent = "Aluno";
     el("profileGoalBadge").textContent = "Meta";
     el("profileSubtitle").textContent = "";
+    if (el("profileBioDisplay")) el("profileBioDisplay").textContent = "";
+    if (el("profileCover")) el("profileCover").style.backgroundImage = "none";
+    if (el("profileEditorCard")) el("profileEditorCard").hidden = true;
     el("profileModalitiesTags").innerHTML = "";
     el("loginForm").reset();
     el("loginError").textContent = "";
@@ -411,7 +518,7 @@ window.addEventListener("pagehide", () => {
     }
 });
 
-/* ================= HEADER & PERFIL ================= */
+/* ================= HEADER & PERFIL (FEED EDITÁVEL) ================= */
 function renderHeader() {
     const p = state.profile;
     const avatar = el("headerAvatar");
@@ -424,8 +531,32 @@ function renderHeader() {
     el("headerGoal").textContent = p.goal || "Sem meta";
 }
 
+function renderProfileLiveStatus() {
+    const banner = el("profileLiveBanner");
+    if (!banner) return;
+
+    const active = getActiveTrainingInfo();
+    if (!active) {
+        banner.hidden = true;
+        return;
+    }
+
+    banner.hidden = false;
+    el("profileLiveTitle").textContent = active.title;
+    el("profileLiveDetail").textContent = active.detail;
+    el("profileLiveElapsed").textContent = formatDuration(active.elapsedSec);
+}
+
 function renderProfile() {
     const p = state.profile;
+    if (!p) return;
+
+    const cover = el("profileCover");
+    if (cover) {
+        const bgUrl = state.bannerUrl || state.avatarUrl;
+        cover.style.backgroundImage = bgUrl ? `url("${bgUrl}")` : "none";
+    }
+
     const preview = el("profileAvatarPreview");
     if (state.avatarUrl) {
         preview.innerHTML = `<img src="${state.avatarUrl}" alt="${escapeHtml(p.full_name)}" />`;
@@ -433,20 +564,28 @@ function renderProfile() {
         preview.textContent = initials(p.full_name);
     }
 
+    const bio = String(p.bio ?? getLocalBio(sessionUser.id) ?? "").trim();
+    if (el("profileBioDisplay")) {
+        el("profileBioDisplay").textContent = bio || "Adicione uma bio em Editar perfil para contar seus objetivos e rotina.";
+    }
+
     el("profileDisplayName").textContent = p.full_name || "Aluno";
     el("profileGoalBadge").textContent = p.goal || "Sem meta";
     el("profileSubtitle").textContent = `${p.experience_level || "Iniciante"} • ${p.split_name || "Sem divisão"}`;
 
-    const mods = p.modalities || [];
+    const mods = uniqueModalities(p.modalities);
     el("profileModalitiesTags").innerHTML = mods.length
         ? mods.map((m) => `<span class="technique-badge">${escapeHtml(m)}</span>`).join("")
         : `<span class="muted-text">Nenhuma modalidade selecionada</span>`;
+
+    renderProfileLiveStatus();
 
     const last = state.completedLog[state.completedLog.length - 1];
     el("statMonthCount").textContent = (p.month_base_count || 0) + state.completedLog.length;
     el("statStreakWeeks").textContent = `${p.streak_weeks || 0} sem`;
     el("statLastWorkout").textContent = last ? `${last.workout_name} (${last.workout_date})` : "Nenhum ainda";
 
+    if (el("profBio")) el("profBio").value = bio;
     el("profName").value = p.full_name || "";
     el("profBirth").value = p.birth_date || "";
     el("profHeight").value = p.height_cm || "";
@@ -462,7 +601,7 @@ function renderProfile() {
 
     el("modalityChips").innerHTML = MODALITIES_OPTIONS.map((mod) => {
         const active = mods.includes(mod);
-        return `<button type="button" class="chip-btn ${active ? "active" : ""}" data-mod="${mod}">${mod}</button>`;
+        return `<button type="button" class="chip-btn ${active ? "active" : ""}" data-mod="${escapeHtml(mod)}">${escapeHtml(mod)}</button>`;
     }).join("");
 
     el("measuresList").innerHTML = state.measures.length
@@ -481,13 +620,30 @@ function renderProfile() {
         </div>`).join("")}</div>`
         : `<div class="empty-state"><strong>Nenhum recorde de carga</strong><span>Adicione seu PR principal.</span></div>`;
 
+    const displayName = p.full_name || "Aluno";
     el("progressPhotosGrid").innerHTML = state.progressPhotos.length
-        ? `<div class="photos-grid">${state.progressPhotos.map((ph) => `
-        <div class="photo-tile">
-          <img src="${ph.signedUrl}" alt="${escapeHtml(ph.caption || "Foto de progresso")}" data-zoom="true" />
-          <div class="cap">${escapeHtml(ph.caption || ph.taken_at)} • ${ph.privacy}</div>
-        </div>`).join("")}</div>`
-        : `<div class="empty-state"><strong>Sem fotos de progresso</strong><span>Envie uma foto para o Storage.</span></div>`;
+        ? state.progressPhotos.map((ph) => {
+            const dateLabel = formatMonthYearPt(ph.taken_at);
+            const captionText = String(ph.caption || "").trim();
+            return `
+                <article class="peer-post">
+                    <div class="peer-post-header">
+                        ${renderAvatarHtml(displayName, state.avatarUrl, "peer-post-avatar")}
+                        <div class="peer-post-author">
+                            <strong>${escapeHtml(displayName)}</strong>
+                            <span class="peer-post-date">${escapeHtml(dateLabel)} • ${escapeHtml(ph.privacy)}</span>
+                        </div>
+                    </div>
+                    ${ph.signedUrl ? `
+                        <div class="peer-post-media">
+                            <img src="${escapeHtml(ph.signedUrl)}" alt="${escapeHtml(captionText || "Foto de progresso")}" data-zoom="true" />
+                        </div>
+                    ` : `<div class="peer-post-body muted-text">Imagem indisponível.</div>`}
+                    ${captionText ? `<div class="peer-post-body"><strong>${escapeHtml(displayName)}</strong>${escapeHtml(captionText)}</div>` : ""}
+                </article>
+            `;
+        }).join("")
+        : `<div class="empty-state"><strong>Sem fotos de progresso</strong><span>Use o botão "Enviar foto" ou "Postar progresso" para começar seu feed.</span></div>`;
 
     el("planStatusText").textContent = `Plano ${p.plan_status || "Ativo"}`;
     el("planDueText").textContent = `Vencimento: ${p.plan_due_date || "A definir"}`;
@@ -504,6 +660,115 @@ function renderProfile() {
     el("prefUnit").value = p.unit_system || "kg";
     el("prefPrivacy").value = p.profile_privacy || "privado";
     el("prefNotifications").checked = Boolean(p.notifications_on);
+}
+
+/* ================= MODAL VER PERFIL (APRESENTAÇÃO + FEED) ================= */
+function closePeerProfileModal() {
+    const modal = el("peerProfileModal");
+    if (!modal) return;
+    modal.classList.remove("active");
+    modal.setAttribute("aria-hidden", "true");
+}
+
+async function openPeerProfileModal(peerId) {
+    if (!sessionUser || !peerId) return;
+    const isSelf = peerId === sessionUser.id;
+    const modal = el("peerProfileModal");
+    if (!modal) return;
+
+    const now = new Date();
+    const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    let profile = isSelf ? state.profile : null;
+    let completed = isSelf ? state.completedLog : [];
+    let photos = isSelf ? state.progressPhotos : [];
+    let avatarUrl = isSelf ? state.avatarUrl : "";
+    let bannerUrl = isSelf ? (state.bannerUrl || state.avatarUrl) : "";
+
+    if (!isSelf) {
+        const [profRes, compRes, photoRes] = await Promise.all([
+            supabase.from("profiles").select("*").eq("id", peerId).single(),
+            supabase.from("completed_workouts").select("*").eq("profile_id", peerId).order("created_at", { ascending: true }),
+            supabase.from("progress_photos").select("*").eq("profile_id", peerId).eq("privacy", "academia").order("taken_at", { ascending: false })
+        ]);
+        profile = profRes.data;
+        completed = compRes.data || [];
+        avatarUrl = await getAvatarUrl(profile?.avatar_path);
+        bannerUrl = (profile?.banner_path ? await getAvatarUrl(profile.banner_path) : "") || avatarUrl;
+        photos = await Promise.all(
+            (photoRes.data || []).map(async (ph) => ({
+                ...ph,
+                signedUrl: await getSignedUrl("progress-photos", ph.storage_path)
+            }))
+        );
+    }
+
+    if (!profile) return;
+
+    const banner = el("peerBanner");
+    banner.style.backgroundImage = bannerUrl ? `url("${bannerUrl}")` : "none";
+
+    const avatarBox = el("peerModalAvatar");
+    avatarBox.innerHTML = avatarUrl
+        ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(profile.full_name)}" />`
+        : escapeHtml(initials(profile.full_name));
+
+    const age = calcAge(profile.birth_date);
+    const metaParts = [
+        age !== null ? `${age} anos` : null,
+        profile.experience_level || null,
+        profile.split_name || null
+    ].filter(Boolean);
+
+    el("peerModalName").textContent = profile.full_name || "Aluno";
+    el("peerModalGoal").textContent = profile.goal || "Sem meta";
+    el("peerModalMeta").textContent = metaParts.join(" • ") || "Apresentação do aluno";
+
+    const monthCount = completed.filter((c) => String(c.workout_date || "").startsWith(monthPrefix)).length;
+    const lastWorkout = completed[completed.length - 1];
+
+    el("peerStatMonth").textContent = String((isSelf ? (profile.month_base_count || 0) : 0) + monthCount);
+    el("peerStatStreak").textContent = `${profile.streak_weeks || 0} sem`;
+    el("peerStatLast").textContent = lastWorkout ? `${lastWorkout.workout_name} (${lastWorkout.workout_date})` : "Nenhum ainda";
+
+    const mods = uniqueModalities(profile.modalities);
+    el("peerModalities").innerHTML = mods.length
+        ? mods.map((m) => `<span class="technique-badge">${escapeHtml(m)}</span>`).join("")
+        : `<span class="muted-text">Nenhuma modalidade cadastrada.</span>`;
+
+    const gallery = el("peerProgressGallery");
+    const displayName = profile.full_name || "Aluno";
+
+    gallery.innerHTML = photos.length
+        ? photos.map((ph) => {
+            const dateLabel = formatMonthYearPt(ph.taken_at);
+            const captionText = String(ph.caption || "").trim();
+            const captionHtml = captionText
+                ? `<div class="peer-post-body"><strong>${escapeHtml(displayName)}</strong>${escapeHtml(captionText)}</div>`
+                : "";
+
+            return `
+                <article class="peer-post">
+                    <div class="peer-post-header">
+                        ${renderAvatarHtml(displayName, avatarUrl, "peer-post-avatar")}
+                        <div class="peer-post-author">
+                            <strong>${escapeHtml(displayName)}</strong>
+                            <span class="peer-post-date">${escapeHtml(dateLabel)}</span>
+                        </div>
+                    </div>
+                    ${ph.signedUrl ? `
+                        <div class="peer-post-media">
+                            <img src="${escapeHtml(ph.signedUrl)}" alt="${escapeHtml(captionText || "Foto de progresso")}" data-zoom="true" />
+                        </div>
+                    ` : `<div class="peer-post-body muted-text">Imagem indisponível.</div>`}
+                    ${captionHtml}
+                </article>
+            `;
+        }).join("")
+        : `<div class="empty-state"><strong>Nenhuma foto pública na academia</strong><span>Fotos marcadas como "Visível na academia" aparecem aqui.</span></div>`;
+
+    modal.classList.add("active");
+    modal.setAttribute("aria-hidden", "false");
 }
 
 /* ================= HOME ================= */
@@ -571,6 +836,21 @@ function renderHome() {
 }
 
 /* ================= TREINO & CRONÔMETRO ================= */
+async function syncPresenceTrack() {
+    if (!presenceChannel || !sessionUser) return;
+    const active = getActiveTrainingInfo();
+    try {
+        await presenceChannel.track({
+            user_id: sessionUser.id,
+            name: state.profile?.full_name || "Aluno",
+            online_at: new Date().toISOString(),
+            training_label: active?.title || null
+        });
+    } catch (_) {
+        // ignora erro se canal ainda não estiver pronto
+    }
+}
+
 async function toggleTimer(key) {
     const current = state.timers[key] || {
         profile_id: sessionUser.id,
@@ -612,6 +892,8 @@ async function toggleTimer(key) {
 
     state.timers[key] = !error && data ? data : current;
     renderWorkoutTab();
+    renderProfileLiveStatus();
+    await syncPresenceTrack();
 }
 
 function renderWorkoutTab() {
@@ -807,6 +1089,7 @@ async function completeWorkout(key, name, type) {
     renderWorkoutTab();
     renderHome();
     renderProfile();
+    await syncPresenceTrack();
 }
 
 async function undoComplete(key) {
@@ -934,11 +1217,7 @@ async function initPresence() {
         .on("presence", { event: "leave" }, syncPresence)
         .subscribe(async (status) => {
             if (status === "SUBSCRIBED") {
-                await presenceChannel.track({
-                    user_id: sessionUser.id,
-                    name: state.profile?.full_name || "Aluno",
-                    online_at: new Date().toISOString()
-                });
+                await syncPresenceTrack();
             }
         });
 }
@@ -1008,6 +1287,7 @@ async function selectPeer(peer) {
     el("chatPeerName").textContent = peer.full_name || "Aluno";
     el("chatTextInput").disabled = false;
     el("chatSendBtn").disabled = false;
+    if (el("viewPeerProfileBtn")) el("viewPeerProfileBtn").disabled = false;
     el("chatMessages").innerHTML = "";
     seenChatIds.clear();
 
@@ -1104,6 +1384,56 @@ document.querySelectorAll(".nav-tab").forEach((btn) => {
 el("headerAvatar").addEventListener("click", () => switchTab("profile"));
 el("homeGoWorkoutBtn").addEventListener("click", () => switchTab("workout"));
 el("jumpLastWorkoutBtn").addEventListener("click", () => switchTab("workout"));
+el("jumpLiveWorkoutBtn")?.addEventListener("click", () => {
+    const active = getActiveTrainingInfo();
+    if (active?.dow !== null && active?.dow !== undefined) {
+        selectedWorkoutDay = active.dow;
+    }
+    switchTab("workout");
+});
+
+/* Gaveta Editar Perfil */
+el("toggleEditProfileBtn")?.addEventListener("click", () => {
+    const card = el("profileEditorCard");
+    if (!card) return;
+    card.hidden = !card.hidden;
+    if (!card.hidden) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+el("closeEditProfileBtn")?.addEventListener("click", () => {
+    if (el("profileEditorCard")) el("profileEditorCard").hidden = true;
+});
+
+/* Atalhos rápidos no feed do perfil */
+el("changeAvatarBtn")?.addEventListener("click", () => el("profilePhotoInput")?.click());
+el("changeBannerBtn")?.addEventListener("click", () => el("profileBannerInput")?.click());
+el("feedUploadPhotoBtn")?.addEventListener("click", () => el("progressPhotoInput")?.click());
+el("quickPostProgressBtn")?.addEventListener("click", () => {
+    el("progressCaption")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el("progressCaption")?.focus();
+});
+el("quickOpenPrBtn")?.addEventListener("click", () => {
+    el("prsCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el("prExercise")?.focus();
+});
+el("quickOpenMeasureBtn")?.addEventListener("click", () => {
+    el("measuresCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el("measureDate")?.focus();
+});
+el("quickToggleQrBtn")?.addEventListener("click", () => {
+    el("qrBox").hidden = !el("qrBox").hidden;
+    el("qrBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+el("viewPeerProfileBtn")?.addEventListener("click", () => {
+    if (activePeer) openPeerProfileModal(activePeer.id);
+});
+el("viewMyPublicProfileBtn")?.addEventListener("click", () => {
+    if (sessionUser) openPeerProfileModal(sessionUser.id);
+});
+el("peerModalClose")?.addEventListener("click", closePeerProfileModal);
+el("peerProfileModal")?.addEventListener("click", (e) => {
+    if (e.target === el("peerProfileModal")) closePeerProfileModal();
+});
 
 el("profilePhotoInput").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -1118,13 +1448,32 @@ el("profilePhotoInput").addEventListener("change", async (e) => {
     state.avatarUrl = await getAvatarUrl(path);
     renderHeader();
     renderProfile();
+    e.target.value = "";
+});
+
+el("profileBannerInput")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || file.size > MAX_IMAGE_BYTES) return;
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+    const path = `${sessionUser.id}/banner.${ext}`;
+    const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type });
+    if (error) return;
+
+    localStorage.setItem(`pulsefit_banner_${sessionUser.id}`, path);
+    const { error: dbErr } = await supabase.from("profiles").update({ banner_path: path }).eq("id", sessionUser.id);
+    if (!dbErr) state.profile.banner_path = path;
+
+    avatarUrlCache.delete(path);
+    state.bannerUrl = await getAvatarUrl(path);
+    renderProfile();
+    e.target.value = "";
 });
 
 el("modalityChips").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-mod]");
     if (!btn) return;
-    const mod = btn.dataset.mod;
-    const current = state.profile.modalities || [];
+    const mod = sanitizeModalityLabel(btn.dataset.mod);
+    const current = uniqueModalities(state.profile.modalities);
     const next = current.includes(mod) ? current.filter((m) => m !== mod) : [...current, mod];
     await supabase.from("profiles").update({ modalities: next }).eq("id", sessionUser.id);
     state.profile.modalities = next;
@@ -1133,6 +1482,9 @@ el("modalityChips").addEventListener("click", async (e) => {
 
 el("profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const bioVal = el("profBio")?.value.trim() || "";
+    localStorage.setItem(`pulsefit_bio_${sessionUser.id}`, bioVal);
+
     const patch = {
         full_name: el("profName").value.trim() || "Aluno",
         birth_date: el("profBirth").value || null,
@@ -1147,8 +1499,27 @@ el("profileForm").addEventListener("submit", async (e) => {
         medical_conditions: el("profConditions").value.trim(),
         injuries: el("profInjuries").value.trim()
     };
-    const { data, error } = await supabase.from("profiles").update(patch).eq("id", sessionUser.id).select("*").single();
-    if (!error && data) state.profile = data;
+
+    const { data, error } = await supabase
+        .from("profiles")
+        .update({ ...patch, bio: bioVal })
+        .eq("id", sessionUser.id)
+        .select("*")
+        .single();
+
+    if (!error && data) {
+        state.profile = data;
+    } else {
+        const fallback = await supabase
+            .from("profiles")
+            .update(patch)
+            .eq("id", sessionUser.id)
+            .select("*")
+            .single();
+        if (!fallback.error && fallback.data) state.profile = fallback.data;
+    }
+
+    if (el("profileEditorCard")) el("profileEditorCard").hidden = true;
     renderHeader();
     renderProfile();
 });
@@ -1197,6 +1568,7 @@ el("progressPhotoInput").addEventListener("change", async (e) => {
         state.progressPhotos.unshift(data);
     }
     el("progressCaption").value = "";
+    e.target.value = "";
     renderProfile();
 });
 
