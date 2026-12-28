@@ -1218,7 +1218,7 @@ body.is-authenticated #loginScreen {
     font-size: var(--fs-xs);
 }
 
-/* ================= CHAT DM (FIXO COM SCROLL INTERNO) ================= */
+/* ================= CHAT DM (FIXO, LADO A LADO, SCROLL INTERNO) ================= */
 body.is-authenticated:has(#page-chat.page.active) {
     height: 100dvh;
     overflow: hidden;
@@ -1240,6 +1240,7 @@ body.is-authenticated:has(#page-chat.page.active) .dashboard {
 .chat-shell {
     display: grid;
     grid-template-columns: 270px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: var(--sp-3);
     flex: 1;
     min-height: 0;
@@ -1270,12 +1271,14 @@ body.is-authenticated:has(#page-chat.page.active) .dashboard {
     gap: var(--sp-1);
     flex: 1;
     min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
 }
 
 .contact-item {
     position: relative;
     width: 100%;
+    min-width: 0;
     text-align: left;
     background: var(--bg-60);
     border: 1px solid var(--border);
@@ -1316,6 +1319,12 @@ body.is-authenticated:has(#page-chat.page.active) .dashboard {
     align-items: center;
     gap: 8px;
     min-width: 0;
+}
+
+.contact-user strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .presence-dot {
@@ -1552,22 +1561,23 @@ body.is-authenticated:has(#page-chat.page.active) .dashboard {
     }
 }
 
+/* Mantém Conversas sempre ao lado da caixa de mensagens em janelas apertadas */
 @media (max-width: 780px) {
     .chat-shell {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: 185px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
     }
 
     .chat-contacts-list {
-        max-height: 112px;
-        flex-direction: row;
-        overflow-x: auto;
-        overflow-y: hidden;
+        max-height: none;
+        flex-direction: column;
+        overflow-x: hidden;
+        overflow-y: auto;
     }
 
     .contact-item {
-        min-width: 150px;
-        flex-shrink: 0;
+        min-width: 0;
+        flex-shrink: 1;
     }
 }
 
@@ -1603,6 +1613,28 @@ body.is-authenticated:has(#page-chat.page.active) .dashboard {
 
     .msg {
         max-width: 88%;
+    }
+}
+
+/* Telas muito estreitas: continua lado a lado, coluna compacta */
+@media (max-width: 480px) {
+    .chat-shell {
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: var(--sp-2);
+    }
+
+    .chat-contacts-header {
+        padding: var(--sp-2);
+    }
+
+    .chat-contacts-header small,
+    .contact-preview,
+    .contact-item small {
+        display: none;
+    }
+
+    .contact-item {
+        padding: var(--sp-2);
     }
 }
 
