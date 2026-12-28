@@ -19,8 +19,8 @@
 
         <form id="loginForm" novalidate>
             <div class="field">
-                <label for="loginUser">Usuário</label>
-                <input id="loginUser" name="user" type="text" autocomplete="username" placeholder="david ou ana"
+                <label for="loginUser">E-mail</label>
+                <input id="loginUser" name="user" type="email" autocomplete="username" placeholder="seu@email.com"
                     required />
             </div>
             <div class="field">
@@ -31,10 +31,6 @@
             <button class="btn" type="submit">Entrar</button>
             <div class="error" id="loginError" role="alert"></div>
         </form>
-
-        <p class="hint">
-            Contas de teste: <code>david / 1234</code> (com dados iniciais) e <code>ana / 1234</code> (aluna nova).
-        </p>
     </section>
 
     <!-- ================= DASHBOARD ================= -->
@@ -174,27 +170,37 @@
             </section>
         </section>
 
-        <!-- BATE-PAPO -->
-        <section class="page" id="page-chat" aria-label="Bate-papo em tempo real">
-            <div class="chat-wrapper">
-                <div class="chat-header">
-                    <span class="dot" aria-hidden="true"></span>
-                    <div>
-                        <h4>Bate-papo da Academia</h4>
-                        <small id="chatStatus">Conectando em ws://localhost:8080/chat...</small>
+        <!-- BATE-PAPO DM -->
+        <section class="page" id="page-chat" aria-label="Bate-papo direto">
+            <div class="chat-shell">
+                <aside class="chat-contacts" aria-label="Conversas diretas">
+                    <div class="chat-contacts-header">
+                        <h4>Conversas</h4>
+                        <small class="muted-text">Selecione um aluno</small>
                     </div>
+                    <div class="chat-contacts-list" id="chatContactsList"></div>
+                </aside>
+
+                <div class="chat-wrapper">
+                    <div class="chat-header">
+                        <span class="dot" aria-hidden="true"></span>
+                        <div>
+                            <h4 id="chatPeerName">Selecione uma conversa</h4>
+                            <small id="chatStatus">Aguardando seleção...</small>
+                        </div>
+                    </div>
+
+                    <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+
+                    <form class="chat-input" id="chatForm">
+                        <input type="file" id="chatImageInput" accept="image/*" hidden />
+                        <button class="ghost-btn" type="button" id="chatImageBtn"
+                            title="Enviar imagem (até 2 MB)">Foto</button>
+                        <input id="chatTextInput" type="text" placeholder="Escreva uma mensagem direta..."
+                            autocomplete="off" disabled />
+                        <button type="submit" id="chatSendBtn" disabled>Enviar</button>
+                    </form>
                 </div>
-
-                <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-
-                <form class="chat-input" id="chatForm">
-                    <input type="file" id="chatImageInput" accept="image/*" hidden />
-                    <button class="ghost-btn" type="button" id="chatImageBtn"
-                        title="Enviar imagem (até 2 MB)">Foto</button>
-                    <input id="chatTextInput" type="text" placeholder="Escreva uma mensagem para a turma..."
-                        autocomplete="off" />
-                    <button type="submit">Enviar</button>
-                </form>
             </div>
         </section>
 
@@ -411,7 +417,6 @@
     </div>
 
     <script type="module" src="app.js"></script>
-
 </body>
 
 </html>

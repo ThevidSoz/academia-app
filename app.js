@@ -79,20 +79,28 @@ let sessionUser = null;
 let selectedWorkoutDay = 1;
 let editingPlanMode = false;
 let tickerInterval = null;
+
 let chatChannel = null;
+let inboxChannel = null;
+let presenceChannel = null;
+let contacts = [];
+let activePeer = null;
 const seenChatIds = new Set();
+const onlineUserIds = new Set();
+const lastMessageByDm = new Map(); // dmKey -> { text, time }
+const unreadByDm = new Map();      // dmKey -> count
 
 const state = {
     profile: null,
     avatarUrl: "",
-    plans: {},        // day_of_week -> { id, name, focus, exercises: [] }
-    defaultPlans: {}, // day_of_week -> { id, name, focus, exercises: [] }
+    plans: {},
+    defaultPlans: {},
     extraWorkouts: [],
-    timers: {},       // timer_key -> { elapsed_sec, started_at, is_running, last_start_at }
+    timers: {},
     completedLog: [],
     measures: [],
     prs: [],
-    progressPhotos: [], // [{ ..., signedUrl }]
+    progressPhotos: [],
     payments: []
 };
 
@@ -137,6 +145,18 @@ function formatWeeklyTotal(seconds) {
 
 function formatMoneyCents(cents) {
     return ((cents || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function buildDmKey(uidA, uidB) {
+    return [String(uidA), String(uidB)].sort().join("__");
+}
+
+function escapeHtml(str) {
+    return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 }
 
 async function getSignedUrl(bucket, path) {
@@ -291,6 +311,9 @@ async function enterApp(user) {
     renderProfile();
     switchTab("home");
 
+    await initPresence();
+    await initInboxListener();
+
     clearInterval(tickerInterval);
     tickerInterval = setInterval(() => {
         const running = Object.values(state.timers).some((t) => t.is_running);
@@ -308,13 +331,32 @@ async function logout() {
         await supabase.removeChannel(chatChannel);
         chatChannel = null;
     }
+    if (inboxChannel) {
+        await supabase.removeChannel(inboxChannel);
+        inboxChannel = null;
+    }
+    if (presenceChannel) {
+        await supabase.removeChannel(presenceChannel);
+        presenceChannel = null;
+    }
+
+    contacts = [];
+    activePeer = null;
     seenChatIds.clear();
+    onlineUserIds.clear();
+    lastMessageByDm.clear();
+    unreadByDm.clear();
+
+    if (el("chatContactsList")) el("chatContactsList").innerHTML = "";
+    if (el("chatPeerName")) el("chatPeerName").textContent = "Selecione uma conversa";
+    if (el("chatStatus")) el("chatStatus").textContent = "Aguardando seleção...";
+    if (el("chatTextInput")) el("chatTextInput").disabled = true;
+    if (el("chatSendBtn")) el("chatSendBtn").disabled = true;
     el("chatMessages").innerHTML = "";
 
     await supabase.auth.signOut();
     sessionUser = null;
 
-    // Limpa estado em memória e resquícios visuais do perfil anterior
     state.profile = null;
     state.avatarUrl = "";
     state.plans = {};
@@ -348,7 +390,7 @@ function renderHeader() {
     const p = state.profile;
     const avatar = el("headerAvatar");
     if (state.avatarUrl) {
-        avatar.innerHTML = `<img src="${state.avatarUrl}" alt="${p.full_name}" />`;
+        avatar.innerHTML = `<img src="${state.avatarUrl}" alt="${escapeHtml(p.full_name)}" />`;
     } else {
         avatar.textContent = initials(p.full_name);
     }
@@ -360,7 +402,7 @@ function renderProfile() {
     const p = state.profile;
     const preview = el("profileAvatarPreview");
     if (state.avatarUrl) {
-        preview.innerHTML = `<img src="${state.avatarUrl}" alt="${p.full_name}" />`;
+        preview.innerHTML = `<img src="${state.avatarUrl}" alt="${escapeHtml(p.full_name)}" />`;
     } else {
         preview.textContent = initials(p.full_name);
     }
@@ -371,7 +413,7 @@ function renderProfile() {
 
     const mods = p.modalities || [];
     el("profileModalitiesTags").innerHTML = mods.length
-        ? mods.map((m) => `<span class="technique-badge">${m}</span>`).join("")
+        ? mods.map((m) => `<span class="technique-badge">${escapeHtml(m)}</span>`).join("")
         : `<span class="muted-text">Nenhuma modalidade selecionada</span>`;
 
     const last = state.completedLog[state.completedLog.length - 1];
@@ -400,7 +442,7 @@ function renderProfile() {
     el("measuresList").innerHTML = state.measures.length
         ? `<div class="list-stack">${state.measures.map((m) => `
         <div class="list-row">
-          <span><strong>${m.weight_kg} kg</strong> — ${m.notes || "Sem medidas extras"}</span>
+          <span><strong>${m.weight_kg} kg</strong> — ${escapeHtml(m.notes || "Sem medidas extras")}</span>
           <span class="muted-text">${m.measured_at}</span>
         </div>`).join("")}</div>`
         : `<div class="empty-state"><strong>Sem histórico de peso ou medidas</strong><span>Registre sua primeira pesagem acima.</span></div>`;
@@ -408,7 +450,7 @@ function renderProfile() {
     el("prsList").innerHTML = state.prs.length
         ? `<div class="list-stack">${state.prs.map((r) => `
         <div class="list-row">
-          <strong>${r.exercise}</strong>
+          <strong>${escapeHtml(r.exercise)}</strong>
           <span class="tag">${r.load_value} ${r.unit || p.unit_system || "kg"}</span>
         </div>`).join("")}</div>`
         : `<div class="empty-state"><strong>Nenhum recorde de carga</strong><span>Adicione seu PR principal.</span></div>`;
@@ -416,8 +458,8 @@ function renderProfile() {
     el("progressPhotosGrid").innerHTML = state.progressPhotos.length
         ? `<div class="photos-grid">${state.progressPhotos.map((ph) => `
         <div class="photo-tile">
-          <img src="${ph.signedUrl}" alt="${ph.caption || "Foto de progresso"}" data-zoom="true" />
-          <div class="cap">${ph.caption || ph.taken_at} • ${ph.privacy}</div>
+          <img src="${ph.signedUrl}" alt="${escapeHtml(ph.caption || "Foto de progresso")}" data-zoom="true" />
+          <div class="cap">${escapeHtml(ph.caption || ph.taken_at)} • ${ph.privacy}</div>
         </div>`).join("")}</div>`
         : `<div class="empty-state"><strong>Sem fotos de progresso</strong><span>Envie uma foto para o Storage.</span></div>`;
 
@@ -475,7 +517,7 @@ function renderHome() {
       <p class="muted-text" style="margin-bottom:var(--sp-2);">${planToday.exercises.length} exercícios programados.</p>
       <div class="list-stack">
         ${planToday.exercises.slice(0, 3).map((ex) => `
-          <div class="list-row"><span>${ex.name}</span><span class="technique-badge">${ex.sets}x ${ex.reps}</span></div>
+          <div class="list-row"><span>${escapeHtml(ex.name)}</span><span class="technique-badge">${ex.sets}x ${escapeHtml(ex.reps)}</span></div>
         `).join("")}
       </div>
     `;
@@ -489,7 +531,7 @@ function renderHome() {
         ? completedToday.map((item) => `
         <div class="completed-item">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong>${item.workout_name}</strong>
+            <strong>${escapeHtml(item.workout_name)}</strong>
             <span class="status-pill">${item.workout_type === "plan" ? "Musculação" : "Modalidade"}</span>
           </div>
           <div class="completed-meta">
@@ -542,11 +584,7 @@ async function toggleTimer(key) {
         .select("*")
         .single();
 
-    if (!error && data) {
-        state.timers[key] = data;
-    } else {
-        state.timers[key] = current;
-    }
+    state.timers[key] = !error && data ? data : current;
     renderWorkoutTab();
 }
 
@@ -569,7 +607,7 @@ function renderWorkoutTab() {
         container.innerHTML = `
       <div class="workout-card">
         <div class="workout-head">
-          <div><h3>Ajustar ${plan.name}</h3><p class="muted-text">${plan.focus}</p></div>
+          <div><h3>Ajustar ${escapeHtml(plan.name)}</h3><p class="muted-text">${escapeHtml(plan.focus)}</p></div>
           <div class="head-actions">
             <button type="button" class="ghost-btn" id="restoreDefaultPlanBtn">Restaurar padrão</button>
             <button type="button" class="ghost-btn" id="cancelEditPlanBtn">Cancelar</button>
@@ -578,11 +616,11 @@ function renderWorkoutTab() {
         <form id="editPlanForm">
           ${plan.exercises.map((ex, idx) => `
             <div class="detail-row">
-              <div class="detail-name">${ex.name}</div>
+              <div class="detail-name">${escapeHtml(ex.name)}</div>
               <div class="detail-grid">
                 <div class="detail-field"><label>Séries</label><input type="number" min="1" max="12" data-idx="${idx}" data-field="sets" value="${ex.sets}" /></div>
-                <div class="detail-field"><label>Repetições</label><input type="text" data-idx="${idx}" data-field="reps" value="${ex.reps}" /></div>
-                <div class="detail-field"><label>Descanso</label><input type="text" data-idx="${idx}" data-field="rest_text" value="${ex.rest_text}" /></div>
+                <div class="detail-field"><label>Repetições</label><input type="text" data-idx="${idx}" data-field="reps" value="${escapeHtml(ex.reps)}" /></div>
+                <div class="detail-field"><label>Descanso</label><input type="text" data-idx="${idx}" data-field="rest_text" value="${escapeHtml(ex.rest_text)}" /></div>
                 <div class="detail-field">
                   <label>Técnica</label>
                   <select data-idx="${idx}" data-field="technique">
@@ -600,7 +638,7 @@ function renderWorkoutTab() {
         container.innerHTML = `
       <div class="workout-card">
         <div class="workout-head">
-          <div><h3>${plan.name}</h3><p class="muted-text">${plan.focus}</p></div>
+          <div><h3>${escapeHtml(plan.name)}</h3><p class="muted-text">${escapeHtml(plan.focus)}</p></div>
           <div class="head-actions">
             <span class="tag">${DAY_NAMES[selectedWorkoutDay]}</span>
             <button type="button" class="ghost-btn" id="openEditPlanBtn">Detalhes / Ajustar</button>
@@ -612,12 +650,12 @@ function renderWorkoutTab() {
             return `
               <div class="exercise">
                 <div class="exercise-main">
-                  <div class="name"><span>${ex.name}</span><span class="technique-badge">${ex.technique}</span></div>
-                  <div class="sets">${ex.sets} séries • Descanso ${ex.rest_text}</div>
+                  <div class="name"><span>${escapeHtml(ex.name)}</span><span class="technique-badge">${escapeHtml(ex.technique)}</span></div>
+                  <div class="sets">${ex.sets} séries • Descanso ${escapeHtml(ex.rest_text)}</div>
                   <div class="technique-hint">${TECHNIQUE_HINTS[ex.technique] || ""}</div>
                 </div>
                 <div class="exercise-side">
-                  <span class="reps">${ex.reps} reps</span>
+                  <span class="reps">${escapeHtml(ex.reps)} reps</span>
                   ${isFirst ? `
                     <div class="timer-group">
                       <button type="button" class="timer-btn ${timerState.is_running ? "running" : ""}" data-toggle-timer="${timerKey}" aria-label="${timerState.is_running ? "Pausar" : "Iniciar"}">
@@ -641,7 +679,7 @@ function renderWorkoutTab() {
               <span class="status-pill">Concluído (${formatDuration(doneEntry.duration_sec)})</span>
               <button type="button" class="ghost-btn" data-undo-complete="${timerKey}">Desfazer</button>
             ` : `
-              <button type="button" class="btn" data-complete-workout="${timerKey}" data-name="${plan.name}" data-type="plan">Concluir treino</button>
+              <button type="button" class="btn" data-complete-workout="${timerKey}" data-name="${escapeHtml(plan.name)}" data-type="plan">Concluir treino</button>
             `}
           </div>
         </div>
@@ -668,8 +706,8 @@ function renderExtraWorkouts() {
       <article class="extra-card">
         <div class="extra-card-top">
           <div>
-            <h4>${ex.name}</h4>
-            <p class="muted-text">${DAY_NAMES[ex.day_of_week]} às ${shortTimeStr(ex.start_time)}${ex.notes ? ` • ${ex.notes}` : ""}</p>
+            <h4>${escapeHtml(ex.name)}</h4>
+            <p class="muted-text">${DAY_NAMES[ex.day_of_week]} às ${shortTimeStr(ex.start_time)}${ex.notes ? ` • ${escapeHtml(ex.notes)}` : ""}</p>
           </div>
           <div class="extra-card-actions">
             <button type="button" class="ghost-btn" data-edit-extra="${ex.id}">Editar</button>
@@ -689,7 +727,7 @@ function renderExtraWorkouts() {
               <button type="button" class="ghost-btn" data-undo-complete="${key}">Desfazer</button>
             </div>
           ` : `
-            <button type="button" class="btn" style="width:auto;margin-top:0;padding:8px 14px;font-size:var(--fs-xs);" data-complete-workout="${key}" data-name="${ex.name}" data-type="extra">Concluir treino</button>
+            <button type="button" class="btn" style="width:auto;margin-top:0;padding:8px 14px;font-size:var(--fs-xs);" data-complete-workout="${key}" data-name="${escapeHtml(ex.name)}" data-type="extra">Concluir treino</button>
           `}
         </div>
       </article>
@@ -760,7 +798,7 @@ async function undoComplete(key) {
     renderProfile();
 }
 
-/* ================= CHAT (SUPABASE REALTIME + STORAGE) ================= */
+/* ================= CHAT DM + PRESENCE + INBOX ================= */
 function appendChatMessage(row) {
     if (seenChatIds.has(row.id)) return;
     seenChatIds.add(row.id);
@@ -771,22 +809,162 @@ function appendChatMessage(row) {
 
     const time = new Date(row.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     const body = row.msg_type === "image" && row.signedUrl
-        ? `<img src="${row.signedUrl}" alt="Imagem enviada por ${row.sender_name}" data-zoom="true" />`
-        : `<span>${String(row.content_text || "").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`;
+        ? `<img src="${row.signedUrl}" alt="Imagem enviada por ${escapeHtml(row.sender_name)}" data-zoom="true" />`
+        : `<span>${escapeHtml(row.content_text || "")}</span>`;
 
-    item.innerHTML = `<span class="author">${row.sender_name}</span>${body}<span class="time">${time}</span>`;
+    item.innerHTML = `<span class="author">${escapeHtml(row.sender_name)}</span>${body}<span class="time">${time}</span>`;
     el("chatMessages").appendChild(item);
     el("chatMessages").scrollTop = el("chatMessages").scrollHeight;
 }
 
-async function initChat() {
-    if (chatChannel) return;
+function updatePeerStatusText() {
+    if (!activePeer || !el("chatStatus")) return;
+    const isOnline = onlineUserIds.has(activePeer.id);
+    const peerLabel = activePeer.full_name || activePeer.username || "aluno";
+    el("chatStatus").textContent = isOnline
+        ? `Online agora • DM com ${peerLabel}`
+        : `Offline • DM com ${peerLabel}`;
+}
+
+function renderContactsList() {
+    const listEl = el("chatContactsList");
+    if (!listEl || !sessionUser) return;
+
+    if (!contacts.length) {
+        listEl.innerHTML = `<div class="empty-state"><strong>Nenhum outro aluno</strong><span>Cadastre Ana ou Luiza no Auth.</span></div>`;
+        return;
+    }
+
+    listEl.innerHTML = contacts.map((peer) => {
+        const isActive = activePeer?.id === peer.id;
+        const isOnline = onlineUserIds.has(peer.id);
+        const dmKey = buildDmKey(sessionUser.id, peer.id);
+        const preview = lastMessageByDm.get(dmKey);
+        const unread = unreadByDm.get(dmKey) || 0;
+
+        return `
+            <button type="button" class="contact-item ${isActive ? "active" : ""}" data-peer-id="${peer.id}">
+                <div class="contact-top">
+                    <span class="contact-user">
+                        <span class="presence-dot ${isOnline ? "online" : ""}" aria-hidden="true"></span>
+                        <strong>${escapeHtml(peer.full_name || peer.username || "Aluno")}</strong>
+                    </span>
+                    ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : `<small>${preview?.time || ""}</small>`}
+                </div>
+                <span class="contact-preview">${escapeHtml(preview?.text || (isOnline ? "Online — clique para conversar" : "Offline — clique para conversar"))}</span>
+            </button>
+        `;
+    }).join("");
+}
+
+async function initPresence() {
+    if (!sessionUser || presenceChannel) return;
+
+    presenceChannel = supabase.channel("presence-academia", {
+        config: { presence: { key: sessionUser.id } }
+    });
+
+    const syncPresence = () => {
+        const stateObj = presenceChannel.presenceState();
+        onlineUserIds.clear();
+        Object.keys(stateObj).forEach((uid) => onlineUserIds.add(uid));
+        renderContactsList();
+        updatePeerStatusText();
+    };
+
+    presenceChannel
+        .on("presence", { event: "sync" }, syncPresence)
+        .on("presence", { event: "join" }, syncPresence)
+        .on("presence", { event: "leave" }, syncPresence)
+        .subscribe(async (status) => {
+            if (status === "SUBSCRIBED") {
+                await presenceChannel.track({
+                    user_id: sessionUser.id,
+                    name: state.profile?.full_name || "Aluno",
+                    online_at: new Date().toISOString()
+                });
+            }
+        });
+}
+
+async function loadInboxPreviews() {
+    if (!sessionUser) return;
+
+    const { data } = await supabase
+        .from("chat_messages")
+        .select("dm_key, profile_id, recipient_id, msg_type, content_text, created_at")
+        .or(`profile_id.eq.${sessionUser.id},recipient_id.eq.${sessionUser.id}`)
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+    lastMessageByDm.clear();
+    for (const row of data || []) {
+        const key = row.dm_key || (row.recipient_id ? buildDmKey(row.profile_id, row.recipient_id) : null);
+        if (!key || lastMessageByDm.has(key)) continue;
+        lastMessageByDm.set(key, {
+            text: row.msg_type === "image" ? "📷 Foto" : (row.content_text || ""),
+            time: new Date(row.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+        });
+    }
+}
+
+async function initInboxListener() {
+    if (!sessionUser || inboxChannel) return;
+
+    inboxChannel = supabase
+        .channel(`inbox-${sessionUser.id}`)
+        .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "chat_messages", filter: `recipient_id=eq.${sessionUser.id}` },
+            async (payload) => {
+                const row = payload.new;
+                const dmKey = row.dm_key || buildDmKey(row.profile_id, row.recipient_id);
+                lastMessageByDm.set(dmKey, {
+                    text: row.msg_type === "image" ? "📷 Foto" : (row.content_text || ""),
+                    time: new Date(row.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+                });
+
+                const isViewingThisDm = activePeer
+                    && activePeer.id === row.profile_id
+                    && el("page-chat")?.classList.contains("active");
+
+                if (isViewingThisDm) {
+                    if (row.msg_type === "image" && row.image_path) {
+                        row.signedUrl = await getSignedUrl("chat-images", row.image_path);
+                    }
+                    appendChatMessage(row);
+                } else {
+                    unreadByDm.set(dmKey, (unreadByDm.get(dmKey) || 0) + 1);
+                }
+                renderContactsList();
+            }
+        )
+        .subscribe();
+}
+
+async function selectPeer(peer) {
+    activePeer = peer;
+    const dmKey = buildDmKey(sessionUser.id, peer.id);
+    unreadByDm.set(dmKey, 0);
+    renderContactsList();
+
+    el("chatPeerName").textContent = peer.full_name || peer.username || "Aluno";
+    el("chatTextInput").disabled = false;
+    el("chatSendBtn").disabled = false;
+    el("chatMessages").innerHTML = "";
+    seenChatIds.clear();
+
+    if (chatChannel) {
+        await supabase.removeChannel(chatChannel);
+        chatChannel = null;
+    }
 
     const { data: history } = await supabase
         .from("chat_messages")
         .select("*")
+        .eq("dm_key", dmKey)
         .order("created_at", { ascending: true })
-        .limit(50);
+        .limit(80);
 
     for (const row of history || []) {
         if (row.msg_type === "image" && row.image_path) {
@@ -795,18 +973,76 @@ async function initChat() {
         appendChatMessage(row);
     }
 
-    el("chatStatus").textContent = "Conectado ao Supabase Realtime";
+    updatePeerStatusText();
 
     chatChannel = supabase
-        .channel("chat-academia")
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, async (payload) => {
-            const row = payload.new;
-            if (row.msg_type === "image" && row.image_path) {
-                row.signedUrl = await getSignedUrl("chat-images", row.image_path);
+        .channel(`dm-${dmKey}`)
+        .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "chat_messages", filter: `dm_key=eq.${dmKey}` },
+            async (payload) => {
+                const row = payload.new;
+                lastMessageByDm.set(dmKey, {
+                    text: row.msg_type === "image" ? "📷 Foto" : (row.content_text || ""),
+                    time: new Date(row.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+                });
+                if (row.msg_type === "image" && row.image_path) {
+                    row.signedUrl = await getSignedUrl("chat-images", row.image_path);
+                }
+                appendChatMessage(row);
+                renderContactsList();
             }
-            appendChatMessage(row);
-        })
+        )
         .subscribe();
+}
+
+async function loadContacts() {
+    const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, goal, avatar_path")
+        .neq("id", sessionUser.id)
+        .order("full_name", { ascending: true });
+
+    if (error) {
+        console.error("Erro ao carregar contatos:", error);
+        el("chatStatus").textContent = `Erro ao carregar alunos: ${error.message}`;
+        contacts = [];
+    } else {
+        contacts = data || [];
+    }
+
+    // Garante que contas online no Presence também entrem na lista
+    const presenceState = presenceChannel ? presenceChannel.presenceState() : {};
+    const knownIds = new Set(contacts.map((c) => c.id));
+
+    for (const [uid, metas] of Object.entries(presenceState)) {
+        if (uid === sessionUser.id || knownIds.has(uid)) continue;
+        const meta = metas?.[0] || {};
+        contacts.push({
+            id: uid,
+            full_name: meta.name || "Aluno online",
+            goal: "Online",
+            avatar_path: null
+        });
+    }
+
+    renderContactsList();
+
+    if (activePeer) {
+        const updatedPeer = contacts.find((c) => c.id === activePeer.id);
+        if (updatedPeer) await selectPeer(updatedPeer);
+        return;
+    }
+    if (contacts.length > 0) {
+        await selectPeer(contacts[0]);
+    }
+}
+
+async function initChat() {
+    await initPresence();
+    await initInboxListener();
+    await loadInboxPreviews();
+    await loadContacts();
 }
 
 /* ================= EVENTOS ================= */
@@ -1063,37 +1299,73 @@ el("extraForm").addEventListener("submit", async (e) => {
     renderWorkoutTab();
 });
 
+el("chatContactsList").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-peer-id]");
+    if (!btn) return;
+    const peer = contacts.find((c) => c.id === btn.dataset.peerId);
+    if (peer) await selectPeer(peer);
+});
+
 el("chatForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!activePeer) return;
     const text = el("chatTextInput").value.trim();
     if (!text) return;
-    await supabase.from("chat_messages").insert({
+
+    const dmKey = buildDmKey(sessionUser.id, activePeer.id);
+    const { data, error } = await supabase.from("chat_messages").insert({
         profile_id: sessionUser.id,
+        recipient_id: activePeer.id,
+        dm_key: dmKey,
         sender_name: state.profile.full_name || "Aluno",
         msg_type: "text",
         content_text: text
-    });
+    }).select("*").single();
+
+    if (!error && data) {
+        lastMessageByDm.set(dmKey, {
+            text,
+            time: new Date(data.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+        });
+        appendChatMessage(data);
+        renderContactsList();
+    }
     el("chatTextInput").value = "";
 });
 
 el("chatImageBtn").addEventListener("click", () => el("chatImageInput").click());
 el("chatImageInput").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !activePeer) return;
     if (file.size > MAX_IMAGE_BYTES) {
         alert("A imagem deve ter no máximo 2 MB.");
         e.target.value = "";
         return;
     }
-    const path = `${sessionUser.id}/${Date.now()}-${file.name}`;
+
+    const dmKey = buildDmKey(sessionUser.id, activePeer.id);
+    const path = `${sessionUser.id}/dm-${dmKey}/${Date.now()}-${file.name}`;
     const { error: upErr } = await supabase.storage.from("chat-images").upload(path, file, { contentType: file.type });
+
     if (!upErr) {
-        await supabase.from("chat_messages").insert({
+        const { data, error } = await supabase.from("chat_messages").insert({
             profile_id: sessionUser.id,
+            recipient_id: activePeer.id,
+            dm_key: dmKey,
             sender_name: state.profile.full_name || "Aluno",
             msg_type: "image",
             image_path: path
-        });
+        }).select("*").single();
+
+        if (!error && data) {
+            lastMessageByDm.set(dmKey, {
+                text: "📷 Foto",
+                time: new Date(data.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+            });
+            data.signedUrl = await getSignedUrl("chat-images", path);
+            appendChatMessage(data);
+            renderContactsList();
+        }
     }
     e.target.value = "";
 });
