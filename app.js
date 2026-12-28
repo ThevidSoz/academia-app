@@ -1386,6 +1386,12 @@ el("lightbox").addEventListener("click", (e) => {
     if (e.target === el("lightbox")) el("lightbox").classList.remove("active");
 });
 
+window.addEventListener("pagehide", () => {
+    if (presenceChannel) {
+        presenceChannel.untrack();
+    }
+});
+
 const { data: { session } } = await supabase.auth.getSession();
 if (session?.user) {
     await enterApp(session.user);
