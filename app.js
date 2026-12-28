@@ -336,6 +336,11 @@ async function logout() {
         inboxChannel = null;
     }
     if (presenceChannel) {
+        try {
+            await presenceChannel.untrack();
+        } catch (_) {
+            // segue para remover o canal mesmo se a conexão já caiu
+        }
         await supabase.removeChannel(presenceChannel);
         presenceChannel = null;
     }
