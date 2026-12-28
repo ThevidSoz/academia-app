@@ -310,8 +310,34 @@ async function logout() {
     }
     seenChatIds.clear();
     el("chatMessages").innerHTML = "";
+
     await supabase.auth.signOut();
     sessionUser = null;
+
+    // Limpa estado em memória e resquícios visuais do perfil anterior
+    state.profile = null;
+    state.avatarUrl = "";
+    state.plans = {};
+    state.defaultPlans = {};
+    state.extraWorkouts = [];
+    state.timers = {};
+    state.completedLog = [];
+    state.measures = [];
+    state.prs = [];
+    state.progressPhotos = [];
+    state.payments = [];
+
+    el("headerAvatar").innerHTML = "";
+    el("headerName").textContent = "Aluno";
+    el("headerGoal").textContent = "Meta";
+    el("profileAvatarPreview").innerHTML = "";
+    el("profileDisplayName").textContent = "Aluno";
+    el("profileGoalBadge").textContent = "Meta";
+    el("profileSubtitle").textContent = "";
+    el("profileModalitiesTags").innerHTML = "";
+    el("loginForm").reset();
+    el("loginError").textContent = "";
+
     document.body.classList.remove("is-authenticated");
     el("dashboard").classList.remove("active");
     el("loginScreen").classList.remove("hidden");
