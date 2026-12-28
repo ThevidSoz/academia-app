@@ -822,6 +822,14 @@ function appendChatMessage(row) {
     el("chatMessages").scrollTop = el("chatMessages").scrollHeight;
 }
 
+const img = item.querySelector("img");
+if (img) {
+    img.addEventListener("load", () => {
+        el("chatMessages").scrollTop = el("chatMessages").scrollHeight;
+    }, { once: true });
+}
+
+
 function updatePeerStatusText() {
     if (!activePeer || !el("chatStatus")) return;
     const isOnline = onlineUserIds.has(activePeer.id);
