@@ -88,6 +88,7 @@ const seenChatIds = new Set();
 const onlineUserIds = new Set();
 const lastMessageByDm = new Map(); // dmKey -> { text, time }
 const unreadByDm = new Map();      // dmKey -> count
+const avatarUrlCache = new Map();  // avatar_path -> signedUrl
 
 const state = {
     profile: null,
@@ -163,6 +164,21 @@ async function getSignedUrl(bucket, path) {
     const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, SIGNED_URL_TTL_SEC);
     if (error) return "";
     return data?.signedUrl || "";
+}
+
+async function getAvatarUrl(path) {
+    if (!path) return "";
+    if (avatarUrlCache.has(path)) return avatarUrlCache.get(path);
+    const url = await getSignedUrl("avatars", path);
+    if (url) avatarUrlCache.set(path, url);
+    return url;
+}
+
+function renderAvatarHtml(name, avatarUrl, className = "contact-avatar") {
+    if (avatarUrl) {
+        return `<span class="${className}"><img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name || "Aluno")}" /></span>`;
+    }
+    return `<span class="${className}">${escapeHtml(initials(name))}</span>`;
 }
 
 function getTimerElapsed(key) {
@@ -264,7 +280,7 @@ async function loadAllData(user) {
 
     if (profRes.error) throw profRes.error;
     state.profile = profRes.data;
-    state.avatarUrl = await getSignedUrl("avatars", state.profile.avatar_path);
+    state.avatarUrl = await getAvatarUrl(state.profile.avatar_path);
 
     state.plans = {};
     state.defaultPlans = {};
@@ -347,8 +363,11 @@ async function logout() {
     onlineUserIds.clear();
     lastMessageByDm.clear();
     unreadByDm.clear();
+    avatarUrlCache.clear();
 
     if (el("chatContactsList")) el("chatContactsList").innerHTML = "";
+    const headerAvatar = document.querySelector(".chat-header .chat-peer-avatar");
+    if (headerAvatar) headerAvatar.remove();
     if (el("chatPeerName")) el("chatPeerName").textContent = "Selecione uma conversa";
     if (el("chatStatus")) el("chatStatus").textContent = "Aguardando seleção...";
     if (el("chatTextInput")) el("chatTextInput").disabled = true;
@@ -806,6 +825,26 @@ async function undoComplete(key) {
 }
 
 /* ================= CHAT DM + PRESENCE + INBOX ================= */
+function syncChatHeaderAvatar(peer) {
+    const header = document.querySelector(".chat-header");
+    const nameEl = el("chatPeerName");
+    if (!header || !nameEl) return;
+
+    let avatarEl = header.querySelector(".chat-peer-avatar");
+    if (!avatarEl) {
+        avatarEl = document.createElement("span");
+        avatarEl.className = "chat-peer-avatar";
+        nameEl.parentElement.insertAdjacentElement("beforebegin", avatarEl);
+    }
+
+    const label = peer?.full_name || "Aluno";
+    if (peer?.avatarUrl) {
+        avatarEl.innerHTML = `<img src="${escapeHtml(peer.avatarUrl)}" alt="${escapeHtml(label)}" />`;
+    } else {
+        avatarEl.textContent = initials(label);
+    }
+}
+
 function appendChatMessage(row) {
     if (seenChatIds.has(row.id)) return;
     seenChatIds.add(row.id);
@@ -856,13 +895,15 @@ function renderContactsList() {
         const dmKey = buildDmKey(sessionUser.id, peer.id);
         const preview = lastMessageByDm.get(dmKey);
         const unread = unreadByDm.get(dmKey) || 0;
+        const peerName = peer.full_name || "Aluno";
 
         return `
             <button type="button" class="contact-item ${isActive ? "active" : ""}" data-peer-id="${peer.id}">
                 <div class="contact-top">
                     <span class="contact-user">
+                        ${renderAvatarHtml(peerName, peer.avatarUrl, "contact-avatar")}
                         <span class="presence-dot ${isOnline ? "online" : ""}" aria-hidden="true"></span>
-                        <strong>${escapeHtml(peer.full_name || "Aluno")}</strong>
+                        <strong>${escapeHtml(peerName)}</strong>
                     </span>
                     ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : `<small>${preview?.time || ""}</small>`}
                 </div>
@@ -963,6 +1004,7 @@ async function selectPeer(peer) {
     unreadByDm.set(dmKey, 0);
     renderContactsList();
 
+    syncChatHeaderAvatar(peer);
     el("chatPeerName").textContent = peer.full_name || "Aluno";
     el("chatTextInput").disabled = false;
     el("chatSendBtn").disabled = false;
@@ -998,7 +1040,12 @@ async function loadContacts() {
         el("chatStatus").textContent = `Erro ao carregar alunos: ${error.message}`;
         contacts = [];
     } else {
-        contacts = data || [];
+        contacts = await Promise.all(
+            (data || []).map(async (c) => ({
+                ...c,
+                avatarUrl: await getAvatarUrl(c.avatar_path)
+            }))
+        );
     }
 
     const presenceState = presenceChannel ? presenceChannel.presenceState() : {};
@@ -1011,7 +1058,8 @@ async function loadContacts() {
             id: uid,
             full_name: meta.name || "Aluno online",
             goal: "Online",
-            avatar_path: null
+            avatar_path: null,
+            avatarUrl: ""
         });
     }
 
@@ -1065,8 +1113,9 @@ el("profilePhotoInput").addEventListener("change", async (e) => {
     const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type });
     if (error) return;
     await supabase.from("profiles").update({ avatar_path: path }).eq("id", sessionUser.id);
+    avatarUrlCache.delete(path);
     state.profile.avatar_path = path;
-    state.avatarUrl = await getSignedUrl("avatars", path);
+    state.avatarUrl = await getAvatarUrl(path);
     renderHeader();
     renderProfile();
 });
