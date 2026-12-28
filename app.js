@@ -80,7 +80,6 @@ let selectedWorkoutDay = 1;
 let editingPlanMode = false;
 let tickerInterval = null;
 
-let chatChannel = null;
 let inboxChannel = null;
 let presenceChannel = null;
 let contacts = [];
@@ -327,22 +326,19 @@ async function enterApp(user) {
 
 async function logout() {
     clearInterval(tickerInterval);
-    if (chatChannel) {
-        await supabase.removeChannel(chatChannel);
-        chatChannel = null;
-    }
-    if (inboxChannel) {
-        await supabase.removeChannel(inboxChannel);
-        inboxChannel = null;
-    }
+
     if (presenceChannel) {
         try {
             await presenceChannel.untrack();
         } catch (_) {
-            // segue para remover o canal mesmo se a conexão já caiu
+            // prossegue para remover o canal mesmo se o socket já caiu
         }
         await supabase.removeChannel(presenceChannel);
         presenceChannel = null;
+    }
+    if (inboxChannel) {
+        await supabase.removeChannel(inboxChannel);
+        inboxChannel = null;
     }
 
     contacts = [];
@@ -389,6 +385,12 @@ async function logout() {
     el("dashboard").classList.remove("active");
     el("loginScreen").classList.remove("hidden");
 }
+
+window.addEventListener("pagehide", () => {
+    if (presenceChannel) {
+        presenceChannel.untrack();
+    }
+});
 
 /* ================= HEADER & PERFIL ================= */
 function renderHeader() {
@@ -818,22 +820,22 @@ function appendChatMessage(row) {
         : `<span>${escapeHtml(row.content_text || "")}</span>`;
 
     item.innerHTML = `<span class="author">${escapeHtml(row.sender_name)}</span>${body}<span class="time">${time}</span>`;
-    el("chatMessages").appendChild(item);
-    el("chatMessages").scrollTop = el("chatMessages").scrollHeight;
-}
+    const messagesEl = el("chatMessages");
+    messagesEl.appendChild(item);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
 
-const img = item.querySelector("img");
-if (img) {
-    img.addEventListener("load", () => {
-        el("chatMessages").scrollTop = el("chatMessages").scrollHeight;
-    }, { once: true });
+    const img = item.querySelector("img");
+    if (img) {
+        img.addEventListener("load", () => {
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }, { once: true });
+    }
 }
-
 
 function updatePeerStatusText() {
     if (!activePeer || !el("chatStatus")) return;
     const isOnline = onlineUserIds.has(activePeer.id);
-    const peerLabel = activePeer.full_name || activePeer.username || "aluno";
+    const peerLabel = activePeer.full_name || "aluno";
     el("chatStatus").textContent = isOnline
         ? `Online agora • DM com ${peerLabel}`
         : `Offline • DM com ${peerLabel}`;
@@ -860,7 +862,7 @@ function renderContactsList() {
                 <div class="contact-top">
                     <span class="contact-user">
                         <span class="presence-dot ${isOnline ? "online" : ""}" aria-hidden="true"></span>
-                        <strong>${escapeHtml(peer.full_name || peer.username || "Aluno")}</strong>
+                        <strong>${escapeHtml(peer.full_name || "Aluno")}</strong>
                     </span>
                     ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : `<small>${preview?.time || ""}</small>`}
                 </div>
@@ -961,16 +963,11 @@ async function selectPeer(peer) {
     unreadByDm.set(dmKey, 0);
     renderContactsList();
 
-    el("chatPeerName").textContent = peer.full_name || peer.username || "Aluno";
+    el("chatPeerName").textContent = peer.full_name || "Aluno";
     el("chatTextInput").disabled = false;
     el("chatSendBtn").disabled = false;
     el("chatMessages").innerHTML = "";
     seenChatIds.clear();
-
-    if (chatChannel) {
-        await supabase.removeChannel(chatChannel);
-        chatChannel = null;
-    }
 
     const { data: history } = await supabase
         .from("chat_messages")
@@ -987,26 +984,6 @@ async function selectPeer(peer) {
     }
 
     updatePeerStatusText();
-
-    chatChannel = supabase
-        .channel(`dm-${dmKey}`)
-        .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "chat_messages", filter: `dm_key=eq.${dmKey}` },
-            async (payload) => {
-                const row = payload.new;
-                lastMessageByDm.set(dmKey, {
-                    text: row.msg_type === "image" ? "📷 Foto" : (row.content_text || ""),
-                    time: new Date(row.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-                });
-                if (row.msg_type === "image" && row.image_path) {
-                    row.signedUrl = await getSignedUrl("chat-images", row.image_path);
-                }
-                appendChatMessage(row);
-                renderContactsList();
-            }
-        )
-        .subscribe();
 }
 
 async function loadContacts() {
@@ -1024,7 +1001,6 @@ async function loadContacts() {
         contacts = data || [];
     }
 
-    // Garante que contas online no Presence também entrem na lista
     const presenceState = presenceChannel ? presenceChannel.presenceState() : {};
     const knownIds = new Set(contacts.map((c) => c.id));
 
@@ -1392,12 +1368,6 @@ document.addEventListener("click", (e) => {
 el("lightboxClose").addEventListener("click", () => el("lightbox").classList.remove("active"));
 el("lightbox").addEventListener("click", (e) => {
     if (e.target === el("lightbox")) el("lightbox").classList.remove("active");
-});
-
-window.addEventListener("pagehide", () => {
-    if (presenceChannel) {
-        presenceChannel.untrack();
-    }
 });
 
 const { data: { session } } = await supabase.auth.getSession();
